@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ラーメン注文サイト</title>
+<style>
+body {
+  background: white;
+  margin: 0;
+  font-family: 'Arial', sans-serif;
+  text-align: center;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 40px;
+}
+.banner {
+  width: 300px;
+}
+.play-button {
+  margin-top: 15px;
+  background: #f5e1b7;
+  border-radius: 20px;
+  padding: 10px 40px;
+  cursor: pointer;
+  font-size: 20px;
+  color: black;
+  transition: transform 0.1s;
+  display: inline-block;
+}
+.play-button:active {
+  transform: scale(1.1);
+}
+#menuScreen {
+  display: none;
+  margin-top: 30px;
+}
+.receipt {
+  width: 240px;
+  background: #fffbe9;
+  border: 1px solid #d8c8a0;
+  padding: 10px;
+  position: relative;
+  left: 20%;
+  text-align: left;
+}
+.item {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0;
+  font-size: 18px;
+}
+button.plus, button.cancel {
+  border: none;
+  background: none;
+  font-size: 22px;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+button.plus:active, button.cancel:active, .complete-btn:active, .retry-btn:active {
+  transform: scale(1.2);
+}
+.selection {
+  position: absolute;
+  top: 10px;
+  right: 20%;
+  background: #fffbe0;
+  border: 1px solid #ccc;
+  padding: 10px;
+  min-width: 200px;
+  text-align: left;
+}
+.complete-btn, .retry-btn {
+  background: #f5e1b7;
+  border-radius: 20px;
+  padding: 10px 40px;
+  font-size: 18px;
+  color: black;
+  cursor: pointer;
+  display: inline-block;
+  margin-top: 30px;
+  transition: transform 0.1s;
+}
+#result {
+  display: none;
+  margin-top: 40px;
+}
+#ramenImage {
+  border-radius: 10px;
+  max-width: 380px;
+  width: 90%;
+}
+#riskBar {
+  width: 300px;
+  height: 20px;
+  background: #eee;
+  margin: 10px auto;
+  position: relative;
+}
+#indicator {
+  position: absolute;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.fly {
+  position: absolute;
+  font-size: 20px;
+  animation: flyUp 1s ease-out;
+}
+@keyframes flyUp {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-60px); }
+}
+#totalPrice {
+  font-weight: bold;
+  margin-top: 15px;
+  font-size: 18px;
+}
+#blueBox {
+  width: 280px;
+  height: 40px;
+  background-color: #007BFF;
+  margin: 10px auto 0 auto;
+  border-radius: 8px;
+}
+#riskText {
+  margin-top: 10px;
+  font-size: 20px;
+}
+</style>
+</head>
+<body>
+
+<div class="container" id="mainMenu">
+  <img src="https://noomise.com/sozai/banner6/noren_dpurple.gif" class="banner" alt="のれん" />
+  <div class="play-button" id="playBtn">play</div>
+</div>
+
+<div id="menuScreen">
+  <div class="receipt" id="receipt"></div>
+  <div class="selection" id="selection">
+    <h3>注文履歴</h3>
+    <ul id="orderList"></ul>
+    <p>合計: <span id="total">0</span>円</p>
+  </div>
+  <div class="complete-btn" id="completeBtn">注文完了</div>
+</div>
+
+<div id="result">
+  <img id="ramenImage" src="" alt="ラーメン画像" />
+  <p id="totalCalText"></p>
+  <div id="riskBar"><div id="indicator"></div></div>
+  <p id="riskText"></p>
+  <p id="totalPrice"></p>
+  <div id="blueBox"></div>
+  <div class="retry-btn" id="retryBtn">もう一度やる</div>
+</div>
+
+<script>
+const playBtn = document.getElementById("playBtn");
+const mainMenu = document.getElementById("mainMenu");
+const menuScreen = document.getElementById("menuScreen");
+const result = document.getElementById("result");
+const receipt = document.getElementById("receipt");
+const orderList = document.getElementById("orderList");
+const totalElm = document.getElementById("total");
+const totalPriceElem = document.getElementById("totalPrice");
+
+let total = 0;
+let totalCal = 0;
+const orders = [];
+
+const menu = [
+  {name:'とんこつ味', price:550, cal:480},
+  {name:'醤油味', price:500, cal:420},
+  {name:'塩味', price:480, cal:410},
+  {name:'味噌味', price:530, cal:460},
+  {name:'麺多め', price:100, cal:120},
+  {name:'麺普通', price:0, cal:0},
+  {name:'麺少なめ', price:-50, cal:-50},
+  {name:'メンマ', price:100, cal:80},
+  {name:'きくらげ', price:80, cal:60},
+  {name:'卵', price:100, cal:90},
+  {name:'チャーシュー', price:180, cal:200},
+  {name:'ネギ', price:50, cal:20},
+  {name:'米', price:150, cal:250},
+  {name:'もやし', price:70, cal:60},
+  {name:'のり', price:60, cal:10},
+];
+
+playBtn.addEventListener("click", () => {
+  mainMenu.style.display = "none";
+  menuScreen.style.display = "block";
+  loadMenu();
+});
+
+function loadMenu() {
+  receipt.innerHTML = "";
+  orders.length = 0;
+  total = 0;
+  totalCal = 0;
+  orderList.innerHTML = "";
+  totalElm.textContent = 0;
+  menu.forEach((item) => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<span>${item.name}</span><button class="plus">＋</button>`;
+    receipt.appendChild(div);
+    div.querySelector(".plus").addEventListener("click", () => {
+      orders.push(item);
+      total += item.price;
+      totalCal += item.cal;
+      updateOrder();
+      createFly(`+${item.price}`, "green");
+    });
+  });
+}
+
+function updateOrder() {
+  orderList.innerHTML = "";
+  orders.forEach((i, index) => {
+    const li = document.createElement("li");
+    li.innerHTML = `${i.name} (${i.price}円) <button class="cancel">X</button>`;
+    li.querySelector(".cancel").addEventListener("click", () => {
+      total -= i.price;
+      totalCal -= i.cal;
+      orders.splice(index, 1);
+      updateOrder();
+      createFly(`-${i.price}`, "red");
+    });
+    orderList.appendChild(li);
+  });
+  totalElm.textContent = total;
+}
+
+document.getElementById("completeBtn").addEventListener("click", () => {
+  menuScreen.style.display = "none";
+  result.style.display = "block";
+  renderRamen();
+});
+
+function renderRamen() {
+  const ramenImg = document.getElementById("ramenImage");
+  ramenImg.src = "https://cdn.pixabay.com/photo/2021/02/20/12/40/ramen-6034075_1280.jpg";
+  document.getElementById("totalCalText").textContent = `総合カロリー: ${totalCal} kcal`;
+
+  let risk = "低度（危険性が低い）";
+  let color = "green";
+  let pos = 30;
+
+  if (totalCal > 500 && totalCal <= 800) {
+    risk = "中度";
+    color = "orange";
+    pos = 150;
+  } else if (totalCal > 800) {
+    risk = "高度";
+    color = "red";
+    pos = 260;
+  }
+
+  // 「度」だけ色・フォントサイズ強調
+  const riskTextElem = document.getElementById("riskText");
+  const degreeIndex = risk.indexOf("度");
+  if (degreeIndex !== -1) {
+    const partBefore = risk.slice(0, degreeIndex);
+    const partDegree = risk.slice(degreeIndex, degreeIndex + 1);
+    const partAfter = risk.slice(degreeIndex + 1);
+    riskTextElem.innerHTML = `あなたの注文したラーメンのカロリー危険<span style="font-size:1.6em; font-weight:bold; color:${color};">${partBefore}${partDegree}</span>${partAfter}です。`;
+  } else {
+    riskTextElem.textContent = `あなたの注文したラーメンのカロリー危険度は${risk}です。`;
+    riskTextElem.style.color = color;
+  }
+
+  const indi = document.getElementById("indicator");
+  indi.style.left = pos + "px";
+  indi.style.background = color;
+
+  totalPriceElem.textContent = `合計金額: ${total} 円`;
+}
+
+document.getElementById("retryBtn").addEventListener("click", () => {
+  result.style.display = "none";
+  mainMenu.style.display = "block";
+  total = 0;
+  totalCal = 0;
+  orders.length = 0;
+  orderList.innerHTML = "";
+  receipt.innerHTML = "";
+  totalElm.textContent = 0;
+});
+
+function createFly(text, color) {
+  const elem = document.createElement("div");
+  elem.className = "fly";
+  elem.textContent = text;
+  elem.style.left = Math.random() * window.innerWidth + "px";
+  elem.style.top = Math.random() * window.innerHeight + "px";
+  elem.style.color = color;
+  document.body.appendChild(elem);
+  setTimeout(() => elem.remove(), 1000);
+}
+</script>
+
+</body>
+</html>
